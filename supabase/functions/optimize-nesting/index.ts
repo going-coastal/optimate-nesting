@@ -15,7 +15,7 @@ interface Part {
   shapeData?: LShapeData | CircleData | ArcData;
   allowRotation: boolean;
   isLocked: boolean;
-  lockedPosition?: { x: number; y: number; rotation: number };
+  lockedPosition?: { x: number; y: number; rotation: number; slabId?: string };
 }
 
 interface LShapeData {
