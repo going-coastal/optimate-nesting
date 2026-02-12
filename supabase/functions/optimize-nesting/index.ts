@@ -15,7 +15,7 @@ interface Part {
   shapeData?: LShapeData | CircleData | ArcData;
   allowRotation: boolean;
   isLocked: boolean;
-  lockedPosition?: { x: number; y: number; rotation: number };
+  lockedPosition?: { x: number; y: number; rotation: number; slabId?: string };
 }
 
 interface LShapeData {
@@ -354,7 +354,7 @@ serve(async (req) => {
   } catch (error) {
     console.error('Nesting optimization error:', error);
     return new Response(
-      JSON.stringify({ error: 'Optimization failed', details: error.message }),
+      JSON.stringify({ error: 'Optimization failed', details: (error as Error).message }),
       { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
   }

@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
-import { Plus, Search, Package, Grid3X3, List, AlertTriangle } from 'lucide-react';
+import { Plus, Search, Package, Grid3X3, List, AlertTriangle, ArrowUpDown } from 'lucide-react';
 import { Tables } from '@/integrations/supabase/types';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useAuth } from '@/contexts/AuthContext';
@@ -30,6 +30,7 @@ export default function Slabs() {
   const [stoneTypeFilter, setStoneTypeFilter] = useState<string>('all');
   const [stockFilter, setStockFilter] = useState<string>('all');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const [sortBy, setSortBy] = useState<string>('name-asc');
   
   const [formOpen, setFormOpen] = useState(false);
   const [editingSlab, setEditingSlab] = useState<StockSlab | null>(null);
@@ -44,9 +45,9 @@ export default function Slabs() {
     return Array.from(types).sort();
   }, [slabs]);
 
-  // Filter slabs
+  // Filter and sort slabs
   const filteredSlabs = useMemo(() => {
-    return slabs.filter(slab => {
+    const filtered = slabs.filter(slab => {
       // Search filter
       if (searchQuery) {
         const query = searchQuery.toLowerCase();
@@ -69,7 +70,27 @@ export default function Slabs() {
 
       return true;
     });
-  }, [slabs, searchQuery, stoneTypeFilter, stockFilter]);
+
+    // Sort
+    const [field, dir] = sortBy.split('-');
+    const mult = dir === 'asc' ? 1 : -1;
+    filtered.sort((a, b) => {
+      switch (field) {
+        case 'name':
+          return mult * a.stone_name.localeCompare(b.stone_name);
+        case 'type':
+          return mult * a.stone_type.localeCompare(b.stone_type);
+        case 'quantity':
+          return mult * (a.quantity - b.quantity);
+        case 'date':
+          return mult * (new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+        default:
+          return 0;
+      }
+    });
+
+    return filtered;
+  }, [slabs, searchQuery, stoneTypeFilter, stockFilter, sortBy]);
 
   // Stats
   const totalSlabs = slabs.reduce((sum, s) => sum + s.quantity, 0);
@@ -188,6 +209,23 @@ export default function Slabs() {
             {stoneTypes.map(type => (
               <SelectItem key={type} value={type}>{type}</SelectItem>
             ))}
+          </SelectContent>
+        </Select>
+
+        <Select value={sortBy} onValueChange={setSortBy}>
+          <SelectTrigger className="w-[180px]">
+            <ArrowUpDown className="h-4 w-4 mr-2" />
+            <SelectValue placeholder="Sort By" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="name-asc">Name A–Z</SelectItem>
+            <SelectItem value="name-desc">Name Z–A</SelectItem>
+            <SelectItem value="type-asc">Type A–Z</SelectItem>
+            <SelectItem value="type-desc">Type Z–A</SelectItem>
+            <SelectItem value="quantity-asc">Qty: Low → High</SelectItem>
+            <SelectItem value="quantity-desc">Qty: High → Low</SelectItem>
+            <SelectItem value="date-desc">Newest First</SelectItem>
+            <SelectItem value="date-asc">Oldest First</SelectItem>
           </SelectContent>
         </Select>
 
