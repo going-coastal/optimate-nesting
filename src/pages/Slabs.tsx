@@ -30,6 +30,7 @@ export default function Slabs() {
   const [stoneTypeFilter, setStoneTypeFilter] = useState<string>('all');
   const [stockFilter, setStockFilter] = useState<string>('all');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const [sortBy, setSortBy] = useState<string>('name-asc');
   
   const [formOpen, setFormOpen] = useState(false);
   const [editingSlab, setEditingSlab] = useState<StockSlab | null>(null);
