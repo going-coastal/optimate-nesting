@@ -212,6 +212,23 @@ export default function Slabs() {
           </SelectContent>
         </Select>
 
+        <Select value={sortBy} onValueChange={setSortBy}>
+          <SelectTrigger className="w-[180px]">
+            <ArrowUpDown className="h-4 w-4 mr-2" />
+            <SelectValue placeholder="Sort By" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="name-asc">Name A–Z</SelectItem>
+            <SelectItem value="name-desc">Name Z–A</SelectItem>
+            <SelectItem value="type-asc">Type A–Z</SelectItem>
+            <SelectItem value="type-desc">Type Z–A</SelectItem>
+            <SelectItem value="quantity-asc">Qty: Low → High</SelectItem>
+            <SelectItem value="quantity-desc">Qty: High → Low</SelectItem>
+            <SelectItem value="date-desc">Newest First</SelectItem>
+            <SelectItem value="date-asc">Oldest First</SelectItem>
+          </SelectContent>
+        </Select>
+
         <Select value={stockFilter} onValueChange={setStockFilter}>
           <SelectTrigger className="w-[160px]">
             <SelectValue placeholder="Stock Status" />
