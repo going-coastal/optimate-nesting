@@ -45,9 +45,9 @@ export default function Slabs() {
     return Array.from(types).sort();
   }, [slabs]);
 
-  // Filter slabs
+  // Filter and sort slabs
   const filteredSlabs = useMemo(() => {
-    return slabs.filter(slab => {
+    const filtered = slabs.filter(slab => {
       // Search filter
       if (searchQuery) {
         const query = searchQuery.toLowerCase();
@@ -70,7 +70,27 @@ export default function Slabs() {
 
       return true;
     });
-  }, [slabs, searchQuery, stoneTypeFilter, stockFilter]);
+
+    // Sort
+    const [field, dir] = sortBy.split('-');
+    const mult = dir === 'asc' ? 1 : -1;
+    filtered.sort((a, b) => {
+      switch (field) {
+        case 'name':
+          return mult * a.stone_name.localeCompare(b.stone_name);
+        case 'type':
+          return mult * a.stone_type.localeCompare(b.stone_type);
+        case 'quantity':
+          return mult * (a.quantity - b.quantity);
+        case 'date':
+          return mult * (new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+        default:
+          return 0;
+      }
+    });
+
+    return filtered;
+  }, [slabs, searchQuery, stoneTypeFilter, stockFilter, sortBy]);
 
   // Stats
   const totalSlabs = slabs.reduce((sum, s) => sum + s.quantity, 0);
