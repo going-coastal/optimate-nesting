@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
-import { Plus, Search, Package, Grid3X3, List, AlertTriangle } from 'lucide-react';
+import { Plus, Search, Package, Grid3X3, List, AlertTriangle, ArrowUpDown } from 'lucide-react';
 import { Tables } from '@/integrations/supabase/types';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useAuth } from '@/contexts/AuthContext';
