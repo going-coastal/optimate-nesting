@@ -3,6 +3,7 @@ import { useSlabs } from '@/hooks/useSlabs';
 import { SlabCard } from '@/components/inventory/SlabCard';
 import { SlabFormDialog } from '@/components/inventory/SlabFormDialog';
 import { DeleteSlabDialog } from '@/components/inventory/DeleteSlabDialog';
+import { CsvImportDialog } from '@/components/inventory/CsvImportDialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { 
@@ -14,7 +15,7 @@ import {
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
-import { Plus, Search, Package, Grid3X3, List, AlertTriangle, ArrowUpDown } from 'lucide-react';
+import { Plus, Search, Package, Grid3X3, List, AlertTriangle, ArrowUpDown, Upload } from 'lucide-react';
 import { Tables } from '@/integrations/supabase/types';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useAuth } from '@/contexts/AuthContext';
@@ -24,7 +25,7 @@ type StockSlab = Tables<'stock_slabs'>;
 
 export default function Slabs() {
   const { isAdmin } = useAuth();
-  const { slabs, isLoading, error, createSlab, updateSlab, deleteSlab } = useSlabs();
+  const { slabs, isLoading, error, createSlab, updateSlab, deleteSlab, bulkCreateSlabs } = useSlabs();
   
   const [searchQuery, setSearchQuery] = useState('');
   const [stoneTypeFilter, setStoneTypeFilter] = useState<string>('all');
@@ -36,6 +37,7 @@ export default function Slabs() {
   const [editingSlab, setEditingSlab] = useState<StockSlab | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deletingSlab, setDeletingSlab] = useState<StockSlab | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
 
   const canManageSlabs = isAdmin;
 
@@ -161,10 +163,16 @@ export default function Slabs() {
           </p>
         </div>
         {canManageSlabs && (
-          <Button onClick={handleAdd} className="gap-2">
-            <Plus className="h-4 w-4" />
-            Add Slab
-          </Button>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => setImportOpen(true)} className="gap-2">
+              <Upload className="h-4 w-4" />
+              Import CSV
+            </Button>
+            <Button onClick={handleAdd} className="gap-2">
+              <Plus className="h-4 w-4" />
+              Add Slab
+            </Button>
+          </div>
         )}
       </div>
 
@@ -385,6 +393,16 @@ export default function Slabs() {
         slab={deletingSlab}
         onConfirm={handleDeleteConfirm}
         isDeleting={deleteSlab.isPending}
+      />
+
+      <CsvImportDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        onImport={async (slabs) => {
+          await bulkCreateSlabs.mutateAsync(slabs);
+          setImportOpen(false);
+        }}
+        isImporting={bulkCreateSlabs.isPending}
       />
     </div>
   );
