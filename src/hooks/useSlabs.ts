@@ -85,6 +85,26 @@ export function useSlabs() {
     },
   });
 
+  const bulkCreateSlabs = useMutation({
+    mutationFn: async (slabs: Omit<SlabInsert, 'id' | 'created_at' | 'updated_at'>[]) => {
+      const { data, error } = await supabase
+        .from('stock_slabs')
+        .insert(slabs)
+        .select();
+      
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['stock-slabs'] });
+      toast.success(`${data.length} slabs imported successfully`);
+    },
+    onError: (error) => {
+      console.error('Failed to import slabs:', error);
+      toast.error('Failed to import slabs. Check your data and permissions.');
+    },
+  });
+
   return {
     slabs: slabsQuery.data ?? [],
     isLoading: slabsQuery.isLoading,
@@ -92,5 +112,6 @@ export function useSlabs() {
     createSlab,
     updateSlab,
     deleteSlab,
+    bulkCreateSlabs,
   };
 }
