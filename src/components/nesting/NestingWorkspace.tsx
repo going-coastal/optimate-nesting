@@ -22,7 +22,7 @@ interface NestingWorkspaceProps {
   onKerfWidthChange: (width: number) => void;
   onAddPart?: () => void;
   onAddSlabs?: () => void;
-  onSendBackToStock?: (slabId: string) => void;
+  onSendBackToStock?: (stockSlabId: string, unitId?: string) => void;
 }
 
 function getPlacedDimensions(placement: PlacedPart) {

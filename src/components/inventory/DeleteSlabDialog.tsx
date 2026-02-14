@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -9,6 +9,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import type { Tables } from '@/types/supabase';
 import { Loader2 } from 'lucide-react';
 
@@ -18,8 +20,10 @@ interface DeleteSlabDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   slab: StockSlab | null;
-  onConfirm: () => Promise<void>;
+  onConfirm: (supervisorPassword?: string) => Promise<void>;
   isDeleting: boolean;
+  /** When true, show supervisor password field so delete can be done via Edge Function if normal delete fails. */
+  showSupervisorPassword?: boolean;
 }
 
 export function DeleteSlabDialog({
@@ -28,7 +32,17 @@ export function DeleteSlabDialog({
   slab,
   onConfirm,
   isDeleting,
+  showSupervisorPassword = false,
 }: DeleteSlabDialogProps) {
+  const [supervisorPassword, setSupervisorPassword] = useState('');
+
+  const handleConfirm = () => {
+    const pwd = showSupervisorPassword ? supervisorPassword.trim() || undefined : undefined;
+    onConfirm(pwd).then(() => {
+      setSupervisorPassword('');
+    }).catch(() => {});
+  };
+
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
@@ -48,10 +62,23 @@ export function DeleteSlabDialog({
             Any off-cuts linked to this slab will lose their parent reference.
           </AlertDialogDescription>
         </AlertDialogHeader>
+        {showSupervisorPassword && (
+          <div className="grid gap-2 py-2">
+            <Label htmlFor="delete-supervisor-password">Supervisor password (required if you don’t have delete permission)</Label>
+            <Input
+              id="delete-supervisor-password"
+              type="password"
+              placeholder="Enter supervisor password"
+              value={supervisorPassword}
+              onChange={(e) => setSupervisorPassword(e.target.value)}
+              disabled={isDeleting}
+            />
+          </div>
+        )}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
           <AlertDialogAction
-            onClick={onConfirm}
+            onClick={handleConfirm}
             disabled={isDeleting}
             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
           >

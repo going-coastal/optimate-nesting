@@ -6,4 +6,5 @@ export * from "./auth";
 export * from "./slabs";
 export * from "./parts";
 export * from "./nesting";
+export * from "./settings";
 

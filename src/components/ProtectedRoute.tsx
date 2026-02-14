@@ -8,7 +8,7 @@ interface ProtectedRouteProps {
 }
 
 export function ProtectedRoute({ children, requiredRoles }: ProtectedRouteProps) {
-  const { user, roles, isLoading } = useAuth();
+  const { user, roles, isLoading, supervisorOverride } = useAuth();
   const location = useLocation();
 
   if (isLoading) {
@@ -26,9 +26,10 @@ export function ProtectedRoute({ children, requiredRoles }: ProtectedRouteProps)
     return <Navigate to="/auth" state={{ from: location }} replace />;
   }
 
-  // If specific roles are required, check if user has at least one of them
+  // If specific roles are required, check if user has at least one of them (or supervisor override)
   if (requiredRoles && requiredRoles.length > 0) {
-    const hasRequiredRole = requiredRoles.some((role) => roles.includes(role));
+    const hasRequiredRole =
+      supervisorOverride || requiredRoles.some((role) => roles.includes(role));
     if (!hasRequiredRole) {
       return (
         <div className="flex min-h-screen items-center justify-center bg-background">

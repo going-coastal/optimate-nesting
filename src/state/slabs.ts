@@ -6,6 +6,14 @@ import { toast } from "sonner";
 type StockSlab = Tables<"stock_slabs">;
 type SlabInsert = TablesInsert<"stock_slabs">;
 type SlabUpdate = TablesUpdate<"stock_slabs">;
+type SlabQuantityUpdate = { id: string; quantity: number };
+type LayoutReservationItem = { slab_id: string; qty: number };
+
+interface ProjectLayoutSlabUnit {
+  unit_id: string;
+  slab_id: string;
+  slab: StockSlab;
+}
 
 export function useSlabs() {
   const queryClient = useQueryClient();
@@ -45,6 +53,23 @@ export function useSlabs() {
       console.error("Failed to create slab:", error);
       const errorMessage = (error as { message?: string; error_description?: string })?.message ?? (error as { error_description?: string })?.error_description ?? "Unknown error occurred";
       toast.error(`Failed to add slab: ${errorMessage}`);
+    },
+  });
+
+  const bulkCreateSlabs = useMutation({
+    mutationFn: async (slabs: Array<Omit<SlabInsert, "id" | "created_at" | "updated_at">>) => {
+      if (slabs.length === 0) return { count: 0 };
+      const { data, error } = await supabase.from("stock_slabs").insert(slabs).select("id");
+      if (error) throw error;
+      return { count: data?.length ?? slabs.length };
+    },
+    onSuccess: (result) => {
+      queryClient.invalidateQueries({ queryKey: ["stock-slabs"] });
+      toast.success(`${result.count} slab(s) imported successfully.`);
+    },
+    onError: (error: unknown) => {
+      const msg = (error as Error)?.message ?? "Bulk import failed.";
+      toast.error(msg);
     },
   });
 
@@ -91,7 +116,7 @@ export function useSlabs() {
     },
     onError: (error: unknown) => {
       console.error("Failed to delete slab:", error);
-      toast.error("Failed to delete slab. Make sure you have admin or manager permissions.");
+      // Toast is shown by the caller when not retrying with supervisor (avoids double toast).
     },
   });
 
@@ -158,15 +183,167 @@ export function useSlabs() {
     },
   });
 
+  const reserveSlabsBatch = useMutation({
+    mutationFn: async (items: SlabQuantityUpdate[]) => {
+      for (const item of items) {
+        if (item.quantity <= 0) continue;
+        await reserveSlab.mutateAsync(item);
+      }
+      return true;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["stock-slabs"] });
+    },
+  });
+
+  const deleteSlabWithSupervisor = useMutation({
+    mutationFn: async ({ slabId, password }: { slabId: string; password: string }) => {
+      const url = import.meta.env.VITE_SUPABASE_URL;
+      if (!url || typeof url !== "string") {
+        throw new Error("Missing VITE_SUPABASE_URL in .env");
+      }
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) {
+        throw new Error("Not signed in. Sign in and try again.");
+      }
+      const res = await fetch(`${url.replace(/\/$/, "")}/functions/v1/supervisor-delete-slab`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({ slabId, password }),
+      });
+      const body = await res.json().catch(() => ({}));
+      const bodyError = (body && typeof body.error === "string" ? body.error : null) ?? body.details ?? body.message;
+      if (!res.ok) {
+        const statusHint = res.status === 401 ? " (not signed in or session expired)" : res.status === 404 ? " (function not deployed?)" : "";
+        throw new Error(bodyError || `Request failed ${res.status}${statusHint}`);
+      }
+      const ok = body && body.success === true;
+      if (!ok) {
+        throw new Error(bodyError ?? "Delete failed.");
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["stock-slabs"] });
+      toast.success("Slab deleted successfully");
+    },
+    onError: (error: unknown) => {
+      toast.error((error as Error)?.message ?? "Supervisor delete failed.");
+    },
+  });
+
+  const releaseSlabsBatch = useMutation({
+    mutationFn: async (items: SlabQuantityUpdate[]) => {
+      for (const item of items) {
+        if (item.quantity <= 0) continue;
+        await releaseSlab.mutateAsync(item);
+      }
+      return true;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["stock-slabs"] });
+    },
+  });
+
+  const reserveSlabsForLayout = useMutation({
+    mutationFn: async ({
+      projectId,
+      items,
+    }: {
+      projectId: string;
+      items: LayoutReservationItem[];
+    }) => {
+      const { error } = await (supabase as any).rpc("reserve_slabs_for_layout", {
+        p_project_id: projectId,
+        p_items: items,
+      });
+      if (error) throw error;
+      return true;
+    },
+    onSuccess: (_, vars) => {
+      queryClient.invalidateQueries({ queryKey: ["stock-slabs"] });
+      queryClient.invalidateQueries({ queryKey: ["project-layout-slab-units", vars.projectId] });
+    },
+  });
+
+  const releaseSlabsFromLayout = useMutation({
+    mutationFn: async ({
+      projectId,
+      items,
+    }: {
+      projectId: string;
+      items: LayoutReservationItem[];
+    }) => {
+      const { error } = await (supabase as any).rpc("release_slabs_from_layout", {
+        p_project_id: projectId,
+        p_items: items,
+      });
+      if (error) throw error;
+      return true;
+    },
+    onSuccess: (_, vars) => {
+      queryClient.invalidateQueries({ queryKey: ["stock-slabs"] });
+      queryClient.invalidateQueries({ queryKey: ["project-layout-slab-units", vars.projectId] });
+    },
+  });
+
+  const releaseLayoutSlabUnits = useMutation({
+    mutationFn: async ({
+      projectId,
+      unitIds,
+    }: {
+      projectId: string;
+      unitIds: string[];
+    }) => {
+      const { error } = await (supabase as any).rpc("release_layout_slab_units", {
+        p_project_id: projectId,
+        p_unit_ids: unitIds,
+      });
+      if (error) throw error;
+      return true;
+    },
+    onSuccess: (_, vars) => {
+      queryClient.invalidateQueries({ queryKey: ["stock-slabs"] });
+      queryClient.invalidateQueries({ queryKey: ["project-layout-slab-units", vars.projectId] });
+    },
+  });
+
+  const releaseAllReservationsForSlab = useMutation({
+    mutationFn: async (slabId: string) => {
+      const { error } = await (supabase as any).rpc("release_all_reservations_for_slab", {
+        p_slab_id: slabId,
+      });
+      if (error) throw error;
+      return true;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["stock-slabs"] });
+      queryClient.invalidateQueries({ queryKey: ["project-layout-slab-units"] });
+    },
+    onError: (error: unknown) => {
+      toast.error((error as Error)?.message ?? "Failed to return slab to stock.");
+    },
+  });
+
   return {
     slabs: slabsQuery.data ?? [],
     isLoading: slabsQuery.isLoading,
     error: slabsQuery.error,
     createSlab,
+    bulkCreateSlabs,
     updateSlab,
     deleteSlab,
+    deleteSlabWithSupervisor,
     reserveSlab,
     releaseSlab,
+    reserveSlabsBatch,
+    releaseSlabsBatch,
+    reserveSlabsForLayout,
+    releaseSlabsFromLayout,
+    releaseLayoutSlabUnits,
+    releaseAllReservationsForSlab,
   };
 }
 
@@ -182,6 +359,36 @@ export function useSlabsWithStock() {
         .order("stone_name");
       if (error) throw error;
       return data as StockSlab[];
+    },
+  });
+}
+
+export function useProjectLayoutSlabUnits(projectId: string | null) {
+  return useQuery({
+    queryKey: ["project-layout-slab-units", projectId],
+    enabled: !!projectId,
+    queryFn: async () => {
+      const { data, error } = await (supabase as any)
+        .from("layout_slab_units")
+        .select("id,slab_id,stock_slabs(*)")
+        .eq("project_id", projectId)
+        .order("created_at");
+
+      if (error) throw error;
+
+      const rows = (data || []) as Array<{
+        id: string;
+        slab_id: string;
+        stock_slabs: StockSlab | null;
+      }>;
+
+      return rows
+        .filter((row) => row.stock_slabs)
+        .map((row) => ({
+          unit_id: row.id,
+          slab_id: row.slab_id,
+          slab: row.stock_slabs as StockSlab,
+        })) as ProjectLayoutSlabUnit[];
     },
   });
 }
