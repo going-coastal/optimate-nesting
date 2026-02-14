@@ -18,11 +18,29 @@ interface OffCutFormDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   offCut: OffCut | null;
-  onSubmit: (data: any) => Promise<void>;
+  onSubmit: (data: {
+    stone_type: string;
+    stone_name: string;
+    width_mm: number;
+    length_mm: number;
+    thickness_mm: number;
+    quantity: number;
+    primary_color: string | null;
+    secondary_color: string | null;
+    location: string | null;
+    notes: string | null;
+    parent_slab_id: string | null;
+  }) => Promise<void>;
   isSubmitting: boolean;
 }
 
-export function OffCutFormDialog({ open, onOpenChange, offCut, onSubmit, isSubmitting }: OffCutFormDialogProps) {
+export function OffCutFormDialog({
+  open,
+  onOpenChange,
+  offCut,
+  onSubmit,
+  isSubmitting,
+}: OffCutFormDialogProps) {
   const [formData, setFormData] = useState({
     stone_type: '',
     stone_name: '',
@@ -95,7 +113,6 @@ export function OffCutFormDialog({ open, onOpenChange, offCut, onSubmit, isSubmi
         <DialogHeader>
           <DialogTitle>{offCut?.id ? 'Edit Off-Cut' : 'Add Off-Cut'}</DialogTitle>
         </DialogHeader>
-
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
@@ -119,7 +136,6 @@ export function OffCutFormDialog({ open, onOpenChange, offCut, onSubmit, isSubmi
               />
             </div>
           </div>
-
           <div className="grid grid-cols-3 gap-4">
             <div className="space-y-2">
               <Label htmlFor="width_mm">Width (mm) *</Label>
@@ -129,7 +145,7 @@ export function OffCutFormDialog({ open, onOpenChange, offCut, onSubmit, isSubmi
                 value={formData.width_mm}
                 onChange={(e) => update('width_mm', e.target.value)}
                 required
-                min="1"
+                min={1}
               />
             </div>
             <div className="space-y-2">
@@ -140,7 +156,7 @@ export function OffCutFormDialog({ open, onOpenChange, offCut, onSubmit, isSubmi
                 value={formData.length_mm}
                 onChange={(e) => update('length_mm', e.target.value)}
                 required
-                min="1"
+                min={1}
               />
             </div>
             <div className="space-y-2">
@@ -150,11 +166,10 @@ export function OffCutFormDialog({ open, onOpenChange, offCut, onSubmit, isSubmi
                 type="number"
                 value={formData.thickness_mm}
                 onChange={(e) => update('thickness_mm', e.target.value)}
-                min="1"
+                min={1}
               />
             </div>
           </div>
-
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="quantity">Quantity</Label>
@@ -163,7 +178,7 @@ export function OffCutFormDialog({ open, onOpenChange, offCut, onSubmit, isSubmi
                 type="number"
                 value={formData.quantity}
                 onChange={(e) => update('quantity', e.target.value)}
-                min="0"
+                min={0}
               />
             </div>
             <div className="space-y-2">
@@ -176,7 +191,6 @@ export function OffCutFormDialog({ open, onOpenChange, offCut, onSubmit, isSubmi
               />
             </div>
           </div>
-
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="primary_color">Primary Color</Label>
@@ -215,7 +229,6 @@ export function OffCutFormDialog({ open, onOpenChange, offCut, onSubmit, isSubmi
               </div>
             </div>
           </div>
-
           <div className="space-y-2">
             <Label htmlFor="notes">Notes</Label>
             <Textarea
@@ -226,7 +239,6 @@ export function OffCutFormDialog({ open, onOpenChange, offCut, onSubmit, isSubmi
               rows={3}
             />
           </div>
-
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel

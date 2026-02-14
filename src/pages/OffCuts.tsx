@@ -3,7 +3,6 @@ import { useOffCuts } from '@/hooks/useOffCuts';
 import { OffCutCard } from '@/components/inventory/OffCutCard';
 import { OffCutFormDialog } from '@/components/inventory/OffCutFormDialog';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import {
   Select,
   SelectContent,
@@ -36,18 +35,17 @@ import { Tables } from '@/integrations/supabase/types';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useAuth } from '@/contexts/AuthContext';
 import { cn } from '@/lib/utils';
+import { Input } from '@/components/ui/input';
 
 type OffCut = Tables<'off_cuts'>;
 
 export default function OffCuts() {
   const { isAdmin } = useAuth();
   const { offCuts, isLoading, error, createOffCut, updateOffCut, deleteOffCut } = useOffCuts();
-
   const [searchQuery, setSearchQuery] = useState('');
   const [stoneTypeFilter, setStoneTypeFilter] = useState<string>('all');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [sortBy, setSortBy] = useState<string>('name-asc');
-
   const [formOpen, setFormOpen] = useState(false);
   const [editingOffCut, setEditingOffCut] = useState<OffCut | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -73,7 +71,6 @@ export default function OffCuts() {
       if (stoneTypeFilter !== 'all' && oc.stone_type !== stoneTypeFilter) return false;
       return true;
     });
-
     const [field, dir] = sortBy.split('-');
     const mult = dir === 'asc' ? 1 : -1;
     filtered.sort((a, b) => {
@@ -110,7 +107,19 @@ export default function OffCuts() {
     setDeleteDialogOpen(true);
   };
 
-  const handleFormSubmit = async (data: any) => {
+  const handleFormSubmit = async (data: {
+    stone_type: string;
+    stone_name: string;
+    width_mm: number;
+    length_mm: number;
+    thickness_mm: number;
+    quantity: number;
+    primary_color: string | null;
+    secondary_color: string | null;
+    location: string | null;
+    notes: string | null;
+    parent_slab_id: string | null;
+  }) => {
     if (editingOffCut?.id) {
       await updateOffCut.mutateAsync({ id: editingOffCut.id, ...data });
     } else {
@@ -181,7 +190,6 @@ export default function OffCuts() {
             className="pl-10"
           />
         </div>
-
         <Select value={stoneTypeFilter} onValueChange={setStoneTypeFilter}>
           <SelectTrigger className="w-[160px]">
             <SelectValue placeholder="Stone Type" />
@@ -195,7 +203,6 @@ export default function OffCuts() {
             ))}
           </SelectContent>
         </Select>
-
         <Select value={sortBy} onValueChange={setSortBy}>
           <SelectTrigger className="w-[180px]">
             <ArrowUpDown className="h-4 w-4 mr-2" />
@@ -212,7 +219,6 @@ export default function OffCuts() {
             <SelectItem value="date-asc">Oldest First</SelectItem>
           </SelectContent>
         </Select>
-
         <div className="flex items-center gap-1 border border-border rounded-lg p-1">
           <Button
             variant={viewMode === 'grid' ? 'secondary' : 'ghost'}
@@ -229,7 +235,6 @@ export default function OffCuts() {
             <List className="h-4 w-4" />
           </Button>
         </div>
-
         {(searchQuery || stoneTypeFilter !== 'all') && (
           <Badge variant="secondary">
             {filteredOffCuts.length} of {offCuts.length}
@@ -337,14 +342,13 @@ export default function OffCuts() {
         onSubmit={handleFormSubmit}
         isSubmitting={createOffCut.isPending || updateOffCut.isPending}
       />
-
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete Off-Cut</AlertDialogTitle>
             <AlertDialogDescription>
-              Are you sure you want to delete "{deletingOffCut?.stone_name}"? This action cannot be
-              undone.
+              Are you sure you want to delete &quot;{deletingOffCut?.stone_name}&quot;? This action
+              cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

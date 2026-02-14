@@ -3,7 +3,14 @@ import { createClient } from '@supabase/supabase-js';
 import type { Database } from './types';
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
+// Publishable key (sb_...) from Project Settings → API; anon key is legacy.
 const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+
+if (typeof SUPABASE_URL !== "string" || !SUPABASE_URL) {
+  console.error(
+    "VITE_SUPABASE_URL is missing or invalid in .env. Edge Functions and API calls will fail. Use your Supabase project URL (e.g. https://xxxxx.supabase.co)."
+  );
+}
 
 // Import the supabase client like this:
 // import { supabase } from "@/integrations/supabase/client";

@@ -59,6 +59,8 @@ export interface NestingSlab {
   stoneName: string;
   primaryColor?: string;
   secondaryColor?: string;
+  stockSlabId?: string;
+  stockInstanceNumber?: number;
 }
 
 export interface PlacedPart {

@@ -3,7 +3,7 @@ import { useSlabs } from '@/hooks/useSlabs';
 import { SlabCard } from '@/components/inventory/SlabCard';
 import { SlabFormDialog } from '@/components/inventory/SlabFormDialog';
 import { DeleteSlabDialog } from '@/components/inventory/DeleteSlabDialog';
-import { CsvImportDialog } from '@/components/inventory/CsvImportDialog';
+import { ImportCsvDialog } from '@/components/inventory/ImportCsvDialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { 
@@ -15,31 +15,37 @@ import {
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
-import { Plus, Search, Package, Grid3X3, List, AlertTriangle, ArrowUpDown, Upload } from 'lucide-react';
-import { Tables } from '@/integrations/supabase/types';
+import { Plus, Search, Package, Grid3X3, List, AlertTriangle, Trash2, PackageOpen, FileUp, Download } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
+import type { Tables } from '@/types/supabase';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useAuth } from '@/contexts/AuthContext';
 import { cn } from '@/lib/utils';
+import { downloadInventoryCsvTemplate } from '@/lib/inventoryCsv';
 
 type StockSlab = Tables<'stock_slabs'>;
 
 export default function Slabs() {
-  const { isAdmin } = useAuth();
-  const { slabs, isLoading, error, createSlab, updateSlab, deleteSlab, bulkCreateSlabs } = useSlabs();
+  const navigate = useNavigate();
+  const { user, isAdmin, isManager, supervisorOverride } = useAuth();
+  const { slabs, isLoading, error, createSlab, bulkCreateSlabs, updateSlab, deleteSlab, deleteSlabWithSupervisor, releaseAllReservationsForSlab } = useSlabs();
   
   const [searchQuery, setSearchQuery] = useState('');
   const [stoneTypeFilter, setStoneTypeFilter] = useState<string>('all');
   const [stockFilter, setStockFilter] = useState<string>('all');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
-  const [sortBy, setSortBy] = useState<string>('name-asc');
+  const [selectedSlabs, setSelectedSlabs] = useState<Set<string>>(new Set());
   
   const [formOpen, setFormOpen] = useState(false);
   const [editingSlab, setEditingSlab] = useState<StockSlab | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deletingSlab, setDeletingSlab] = useState<StockSlab | null>(null);
-  const [importOpen, setImportOpen] = useState(false);
+  const [importCsvOpen, setImportCsvOpen] = useState(false);
 
-  const canManageSlabs = isAdmin;
+  // All authenticated users can add slabs, but only admins/managers can edit/delete
+  const canAddSlabs = !!user;
+  const canManageSlabs = isAdmin || isManager;
 
   // Get unique stone types for filter
   const stoneTypes = useMemo(() => {
@@ -47,7 +53,13 @@ export default function Slabs() {
     return Array.from(types).sort();
   }, [slabs]);
 
-  // Filter and sort slabs
+  // Calculate available quantity (total - reserved)
+  const getAvailableQuantity = (slab: StockSlab) => {
+    const reserved = (slab as any).reserved_quantity || 0;
+    return Math.max(0, slab.quantity - reserved);
+  };
+
+  // Filter slabs
   const filteredSlabs = useMemo(() => {
     const filtered = slabs.filter(slab => {
       // Search filter
@@ -65,10 +77,11 @@ export default function Slabs() {
         return false;
       }
 
-      // Stock filter
-      if (stockFilter === 'in-stock' && slab.quantity === 0) return false;
-      if (stockFilter === 'low-stock' && slab.quantity > 2) return false;
-      if (stockFilter === 'out-of-stock' && slab.quantity > 0) return false;
+      // Stock filter - use available quantity
+      const available = getAvailableQuantity(slab);
+      if (stockFilter === 'in-stock' && available === 0) return false;
+      if (stockFilter === 'low-stock' && available > 2) return false;
+      if (stockFilter === 'out-of-stock' && available > 0) return false;
 
       return true;
     });
@@ -96,8 +109,10 @@ export default function Slabs() {
 
   // Stats
   const totalSlabs = slabs.reduce((sum, s) => sum + s.quantity, 0);
-  const lowStockCount = slabs.filter(s => s.quantity > 0 && s.quantity <= 2).length;
-  const outOfStockCount = slabs.filter(s => s.quantity === 0).length;
+  const availableSlabs = slabs.reduce((sum, s) => sum + getAvailableQuantity(s), 0);
+  const reservedSlabs = slabs.reduce((sum, s) => sum + ((s as any).reserved_quantity || 0), 0);
+  const lowStockCount = slabs.filter(s => getAvailableQuantity(s) > 0 && getAvailableQuantity(s) <= 2).length;
+  const outOfStockCount = slabs.filter(s => getAvailableQuantity(s) === 0).length;
 
   // Handlers
   const handleAdd = () => {
@@ -110,13 +125,20 @@ export default function Slabs() {
     setFormOpen(true);
   };
 
-  const handleDuplicate = (slab: StockSlab) => {
-    setEditingSlab({
-      ...slab,
-      id: '', // Will be generated
-      stone_name: `${slab.stone_name} (Copy)`,
-    });
-    setFormOpen(true);
+  const handleDuplicate = async (slab: StockSlab) => {
+    try {
+      // Increase the original slab's quantity by 1
+      const newQuantity = slab.quantity + 1;
+      await updateSlab.mutateAsync({ 
+        id: slab.id, 
+        quantity: newQuantity 
+      });
+      
+      toast.success(`Slab "${slab.stone_name}" quantity increased to ${newQuantity}`);
+    } catch (error) {
+      console.error('Failed to update slab quantity:', error);
+      toast.error('Failed to increase slab quantity. You may not have permission to update slabs.');
+    }
   };
 
   const handleDelete = (slab: StockSlab) => {
@@ -124,22 +146,89 @@ export default function Slabs() {
     setDeleteDialogOpen(true);
   };
 
-  const handleFormSubmit = async (data: any) => {
-    if (editingSlab?.id) {
-      await updateSlab.mutateAsync({ id: editingSlab.id, ...data });
-    } else {
-      await createSlab.mutateAsync(data);
-    }
-    setFormOpen(false);
-    setEditingSlab(null);
+  const handleReturnToStock = (slab: StockSlab) => {
+    const reserved = (slab as any).reserved_quantity || 0;
+    if (reserved <= 0) return;
+    releaseAllReservationsForSlab.mutate(slab.id, {
+      onSuccess: () => toast.success(`"${slab.stone_name}" returned to stock (${reserved} unit(s) released from layouts).`),
+    });
   };
 
-  const handleDeleteConfirm = async () => {
-    if (deletingSlab) {
-      await deleteSlab.mutateAsync(deletingSlab.id);
+  const handleFormSubmit = async (data: any) => {
+    try {
+      // Clean up the data: convert empty strings to null for optional fields
+      const cleanedData = {
+        ...data,
+        primary_color: data.primary_color || null,
+        secondary_color: data.secondary_color || null,
+        cost_per_unit: data.cost_per_unit || null,
+        charge_per_unit: data.charge_per_unit || null,
+        location: data.location || null,
+        notes: data.notes || null,
+      };
+
+      // Remove system fields before submission
+      const { id, created_at, updated_at, reserved_quantity, ...dataToSubmit } = cleanedData as any;
+      
+      if (editingSlab?.id) {
+        await updateSlab.mutateAsync({ id: editingSlab.id, ...dataToSubmit });
+      } else {
+        await createSlab.mutateAsync(dataToSubmit);
+      }
+      setFormOpen(false);
+      setEditingSlab(null);
+    } catch (error) {
+      // Error is already handled by the mutation's onError
+      console.error('Form submission error:', error);
+    }
+  };
+
+  const handleDeleteConfirm = async (supervisorPassword?: string) => {
+    if (!deletingSlab) return;
+    const id = deletingSlab.id;
+    try {
+      await deleteSlab.mutateAsync(id);
       setDeleteDialogOpen(false);
       setDeletingSlab(null);
+    } catch (baseDeleteError) {
+      if (supervisorPassword) {
+        try {
+          await deleteSlabWithSupervisor.mutateAsync({ slabId: id, password: supervisorPassword });
+          setDeleteDialogOpen(false);
+          setDeletingSlab(null);
+        } catch (supervisorDeleteError) {
+          // Error already shown by mutation onError. Re-throw so dialog keeps password for retry.
+          throw supervisorDeleteError;
+        }
+      } else {
+        toast.error(
+          "Delete failed (permissions). Enter the supervisor password in the field above and try again, or ensure the supervisor-delete-slab Edge Function is deployed with SUPERVISOR_PASSWORD set in Supabase."
+        );
+        // Re-throw so dialog keeps password for retry.
+        throw baseDeleteError;
+      }
     }
+  };
+
+  // Handle slab selection
+  const handleSlabSelect = (slab: StockSlab) => {
+    setSelectedSlabs(prev => {
+      const newSet = new Set(prev);
+      if (newSet.has(slab.id)) {
+        newSet.delete(slab.id);
+      } else {
+        newSet.add(slab.id);
+      }
+      return newSet;
+    });
+  };
+
+  // Open optimizer; slab reservation is handled in Slab Cart inside optimizer.
+  const handleSendToCutting = async () => {
+    if (selectedSlabs.size === 0) return;
+    navigate('/optimizer');
+    setSelectedSlabs(new Set());
+    toast.success('Open Slab Cart in the optimizer to reserve slab quantities for a project');
   };
 
   if (error) {
@@ -162,25 +251,45 @@ export default function Slabs() {
             Manage your slab inventory
           </p>
         </div>
-        {canManageSlabs && (
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={() => setImportOpen(true)} className="gap-2">
-              <Upload className="h-4 w-4" />
-              Import CSV
+        <div className="flex items-center gap-2">
+          {selectedSlabs.size > 0 && (
+            <Button onClick={handleSendToCutting} className="gap-2 bg-green-600 hover:bg-green-700">
+              <Package className="h-4 w-4" />
+              Open Optimizer ({selectedSlabs.size})
             </Button>
-            <Button onClick={handleAdd} className="gap-2">
-              <Plus className="h-4 w-4" />
-              Add Slab
-            </Button>
-          </div>
-        )}
+          )}
+          {canAddSlabs && (
+            <>
+              <Button onClick={handleAdd} className="gap-2">
+                <Plus className="h-4 w-4" />
+                Add Slab
+              </Button>
+              <Button onClick={downloadInventoryCsvTemplate} variant="outline" className="gap-2">
+                <Download className="h-4 w-4" />
+                CSV Template
+              </Button>
+              <Button onClick={() => setImportCsvOpen(true)} variant="outline" className="gap-2">
+                <FileUp className="h-4 w-4" />
+                Import CSV
+              </Button>
+            </>
+          )}
+        </div>
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
         <div className="bg-card rounded-lg p-4 border border-border">
           <p className="text-sm text-muted-foreground">Total Slabs</p>
           <p className="text-2xl font-bold">{totalSlabs}</p>
+        </div>
+        <div className="bg-card rounded-lg p-4 border border-border">
+          <p className="text-sm text-muted-foreground">Available</p>
+          <p className="text-2xl font-bold text-green-600">{availableSlabs}</p>
+        </div>
+        <div className="bg-card rounded-lg p-4 border border-border">
+          <p className="text-sm text-muted-foreground">In Layout</p>
+          <p className="text-2xl font-bold text-blue-600">{reservedSlabs}</p>
         </div>
         <div className="bg-card rounded-lg p-4 border border-border">
           <p className="text-sm text-muted-foreground">Unique Types</p>
@@ -289,7 +398,7 @@ export default function Slabs() {
               <p className="text-muted-foreground mb-4">
                 Add your first slab to get started with inventory management.
               </p>
-              {canManageSlabs && (
+              {canAddSlabs && (
                 <Button onClick={handleAdd}>
                   <Plus className="h-4 w-4 mr-2" />
                   Add First Slab
@@ -311,9 +420,13 @@ export default function Slabs() {
             <SlabCard
               key={slab.id}
               slab={slab}
-              onEdit={canManageSlabs ? handleEdit : () => {}}
-              onDelete={canManageSlabs ? handleDelete : () => {}}
-              onDuplicate={canManageSlabs ? handleDuplicate : () => {}}
+              isSelected={selectedSlabs.has(slab.id)}
+              onSelect={handleSlabSelect}
+              onEdit={canManageSlabs ? handleEdit : () => toast.error('Only admins and managers can edit slabs.')}
+              onDelete={handleDelete}
+              onDuplicate={canManageSlabs ? handleDuplicate : () => toast.error('Only admins and managers can duplicate slabs.')}
+              onReturnToStock={((slab as any).reserved_quantity || 0) > 0 ? handleReturnToStock : undefined}
+              isReturningToStock={releaseAllReservationsForSlab.isPending}
             />
           ))}
         </div>
@@ -330,6 +443,7 @@ export default function Slabs() {
                 <th className="text-left p-3 text-sm font-medium">Location</th>
                 <th className="text-left p-3 text-sm font-medium">Cost</th>
                 <th className="text-left p-3 text-sm font-medium">Charge</th>
+                <th className="text-left p-3 text-sm font-medium">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -368,9 +482,14 @@ export default function Slabs() {
                     {slab.width_mm} × {slab.length_mm} × {slab.thickness_mm}mm
                   </td>
                   <td className="p-3">
-                    <Badge variant={slab.quantity === 0 ? 'destructive' : slab.quantity <= 2 ? 'secondary' : 'default'}>
-                      {slab.quantity}
-                    </Badge>
+                    <div className="flex flex-col gap-1">
+                      <Badge variant={getAvailableQuantity(slab) === 0 ? 'destructive' : getAvailableQuantity(slab) <= 2 ? 'secondary' : 'default'}>
+                        Available {getAvailableQuantity(slab)}
+                      </Badge>
+                      <span className="text-xs text-muted-foreground">
+                        In Layout {((slab as any).reserved_quantity || 0)} | Total {slab.quantity}
+                      </span>
+                    </div>
                   </td>
                   <td className="p-3 text-sm text-muted-foreground">{slab.location || '-'}</td>
                   <td className="p-3 text-sm text-muted-foreground">
@@ -379,6 +498,35 @@ export default function Slabs() {
                   <td className="p-3 text-sm text-primary font-medium">
                     {slab.charge_per_unit ? `$${slab.charge_per_unit}` : '-'}
                   </td>
+                  <td className="p-3 flex items-center gap-1">
+                      {((slab as any).reserved_quantity || 0) > 0 && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleReturnToStock(slab);
+                          }}
+                          disabled={releaseAllReservationsForSlab.isPending}
+                          title="Return all reserved units to stock"
+                        >
+                          <PackageOpen className="h-4 w-4" />
+                        </Button>
+                      )}
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 w-8 p-0 text-destructive hover:text-destructive hover:bg-destructive/10"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDelete(slab);
+                        }}
+                        title="Delete slab"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </td>
                 </tr>
               ))}
             </tbody>
@@ -397,10 +545,25 @@ export default function Slabs() {
 
       <DeleteSlabDialog
         open={deleteDialogOpen}
-        onOpenChange={setDeleteDialogOpen}
+        onOpenChange={(open) => {
+          setDeleteDialogOpen(open);
+          if (!open) {
+            setDeletingSlab(null);
+          }
+        }}
         slab={deletingSlab}
         onConfirm={handleDeleteConfirm}
-        isDeleting={deleteSlab.isPending}
+        isDeleting={deleteSlab.isPending || deleteSlabWithSupervisor.isPending}
+        showSupervisorPassword
+      />
+
+      <ImportCsvDialog
+        open={importCsvOpen}
+        onOpenChange={setImportCsvOpen}
+        onImport={async (slabs) => {
+          await bulkCreateSlabs.mutateAsync(slabs);
+        }}
+        isImporting={bulkCreateSlabs.isPending}
       />
 
       <CsvImportDialog

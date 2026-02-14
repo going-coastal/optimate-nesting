@@ -17,7 +17,6 @@ export function useOffCuts() {
         .from('off_cuts')
         .select('*')
         .order('stone_name');
-
       if (error) throw error;
       return data as OffCut[];
     },
@@ -30,7 +29,6 @@ export function useOffCuts() {
         .insert(offCut)
         .select()
         .single();
-
       if (error) throw error;
       return data;
     },
@@ -52,7 +50,6 @@ export function useOffCuts() {
         .eq('id', id)
         .select()
         .single();
-
       if (error) throw error;
       return data;
     },
@@ -72,7 +69,6 @@ export function useOffCuts() {
         .from('off_cuts')
         .delete()
         .eq('id', id);
-
       if (error) throw error;
     },
     onSuccess: () => {

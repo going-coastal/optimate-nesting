@@ -57,25 +57,21 @@ export function OffCutCard({ offCut, onEdit, onDelete }: OffCutCardProps) {
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
-
           {/* Quantity badge */}
           <Badge variant="default" className="absolute bottom-2 right-2">
             {offCut.quantity} pc{offCut.quantity !== 1 ? 's' : ''}
           </Badge>
         </div>
-
         {/* Info */}
         <div className="space-y-2">
           <div>
             <h3 className="font-semibold text-sm truncate">{offCut.stone_name}</h3>
             <p className="text-xs text-muted-foreground">{offCut.stone_type}</p>
           </div>
-
           <div className="flex items-center justify-between text-xs text-muted-foreground">
             <span>{offCut.width_mm} × {offCut.length_mm} mm</span>
             <span>{offCut.thickness_mm}mm thick</span>
           </div>
-
           {offCut.location && (
             <p className="text-xs text-muted-foreground truncate">
               📍 {offCut.location}

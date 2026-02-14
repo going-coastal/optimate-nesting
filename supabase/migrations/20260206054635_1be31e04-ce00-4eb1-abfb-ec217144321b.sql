@@ -1,20 +1,35 @@
--- Create app_role enum for user roles
-CREATE TYPE public.app_role AS ENUM ('admin', 'manager', 'operator');
+-- Create app_role enum for user roles (idempotent)
+DO $$ BEGIN
+  CREATE TYPE public.app_role AS ENUM ('admin', 'manager', 'operator');
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
 
 -- Create unit_system enum
-CREATE TYPE public.unit_system AS ENUM ('metric', 'imperial');
+DO $$ BEGIN
+  CREATE TYPE public.unit_system AS ENUM ('metric', 'imperial');
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
 
 -- Create project_status enum
-CREATE TYPE public.project_status AS ENUM ('draft', 'in_progress', 'completed', 'cancelled');
+DO $$ BEGIN
+  CREATE TYPE public.project_status AS ENUM ('draft', 'in_progress', 'completed', 'cancelled');
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
 
 -- Create shape_type enum for parts
-CREATE TYPE public.shape_type AS ENUM ('rectangle', 'l_shape', 'circle', 'arc');
+DO $$ BEGIN
+  CREATE TYPE public.shape_type AS ENUM ('rectangle', 'l_shape', 'circle', 'arc');
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
 
 -- Create edge_profile enum
-CREATE TYPE public.edge_profile AS ENUM ('raw', 'polished', 'bullnose', 'bevel', 'eased', 'ogee', 'waterfall');
+DO $$ BEGIN
+  CREATE TYPE public.edge_profile AS ENUM ('raw', 'polished', 'bullnose', 'bevel', 'eased', 'ogee', 'waterfall');
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
 
 -- User Roles table (separate from profiles for security)
-CREATE TABLE public.user_roles (
+CREATE TABLE IF NOT EXISTS public.user_roles (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL,
   role app_role NOT NULL DEFAULT 'operator',
@@ -23,7 +38,7 @@ CREATE TABLE public.user_roles (
 );
 
 -- Profiles table for user information
-CREATE TABLE public.profiles (
+CREATE TABLE IF NOT EXISTS public.profiles (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL UNIQUE,
   full_name TEXT,
@@ -34,7 +49,7 @@ CREATE TABLE public.profiles (
 );
 
 -- Clients table
-CREATE TABLE public.clients (
+CREATE TABLE IF NOT EXISTS public.clients (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   name TEXT NOT NULL,
   contact_name TEXT,
@@ -47,7 +62,7 @@ CREATE TABLE public.clients (
 );
 
 -- Stock Slabs table
-CREATE TABLE public.stock_slabs (
+CREATE TABLE IF NOT EXISTS public.stock_slabs (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   stone_type TEXT NOT NULL,
   stone_name TEXT NOT NULL,
@@ -67,13 +82,11 @@ CREATE TABLE public.stock_slabs (
 );
 
 -- Off-cuts table (remnants from slabs)
-CREATE TABLE public.off_cuts (
+CREATE TABLE IF NOT EXISTS public.off_cuts (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   parent_slab_id UUID REFERENCES public.stock_slabs(id) ON DELETE SET NULL,
   stone_type TEXT NOT NULL,
   stone_name TEXT NOT NULL,
-  primary_color TEXT,
-  secondary_color TEXT,
   width_mm NUMERIC NOT NULL,
   length_mm NUMERIC NOT NULL,
   thickness_mm NUMERIC NOT NULL DEFAULT 20,
@@ -85,7 +98,7 @@ CREATE TABLE public.off_cuts (
 );
 
 -- Projects table
-CREATE TABLE public.projects (
+CREATE TABLE IF NOT EXISTS public.projects (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   client_id UUID REFERENCES public.clients(id) ON DELETE CASCADE NOT NULL,
   name TEXT NOT NULL,
@@ -99,7 +112,7 @@ CREATE TABLE public.projects (
 );
 
 -- Parts table
-CREATE TABLE public.parts (
+CREATE TABLE IF NOT EXISTS public.parts (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   project_id UUID REFERENCES public.projects(id) ON DELETE CASCADE NOT NULL,
   name TEXT NOT NULL,
@@ -123,7 +136,7 @@ CREATE TABLE public.parts (
 );
 
 -- Job Settings table (per-project settings)
-CREATE TABLE public.job_settings (
+CREATE TABLE IF NOT EXISTS public.job_settings (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   project_id UUID REFERENCES public.projects(id) ON DELETE CASCADE NOT NULL UNIQUE,
   default_edge_profile edge_profile NOT NULL DEFAULT 'raw',
@@ -132,6 +145,9 @@ CREATE TABLE public.job_settings (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Ensure projects has assigned_user_id (for tables created before this column existed)
+ALTER TABLE public.projects ADD COLUMN IF NOT EXISTS assigned_user_id UUID REFERENCES auth.users(id) ON DELETE SET NULL;
 
 -- Enable RLS on all tables
 ALTER TABLE public.user_roles ENABLE ROW LEVEL SECURITY;
@@ -194,7 +210,8 @@ BEGIN
 END;
 $$;
 
--- Trigger for new user signup
+-- Trigger for new user signup (idempotent)
+DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
 CREATE TRIGGER on_auth_user_created
   AFTER INSERT ON auth.users
   FOR EACH ROW
@@ -204,6 +221,8 @@ CREATE TRIGGER on_auth_user_created
 CREATE OR REPLACE FUNCTION public.update_updated_at_column()
 RETURNS TRIGGER
 LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = public
 AS $$
 BEGIN
   NEW.updated_at = now();
@@ -211,166 +230,186 @@ BEGIN
 END;
 $$;
 
--- Add updated_at triggers to all tables
+-- Add updated_at triggers to all tables (idempotent)
+DROP TRIGGER IF EXISTS update_profiles_updated_at ON public.profiles;
 CREATE TRIGGER update_profiles_updated_at
   BEFORE UPDATE ON public.profiles
   FOR EACH ROW
   EXECUTE FUNCTION public.update_updated_at_column();
 
+DROP TRIGGER IF EXISTS update_clients_updated_at ON public.clients;
 CREATE TRIGGER update_clients_updated_at
   BEFORE UPDATE ON public.clients
   FOR EACH ROW
   EXECUTE FUNCTION public.update_updated_at_column();
 
+DROP TRIGGER IF EXISTS update_stock_slabs_updated_at ON public.stock_slabs;
 CREATE TRIGGER update_stock_slabs_updated_at
   BEFORE UPDATE ON public.stock_slabs
   FOR EACH ROW
   EXECUTE FUNCTION public.update_updated_at_column();
 
+DROP TRIGGER IF EXISTS update_off_cuts_updated_at ON public.off_cuts;
 CREATE TRIGGER update_off_cuts_updated_at
   BEFORE UPDATE ON public.off_cuts
   FOR EACH ROW
   EXECUTE FUNCTION public.update_updated_at_column();
 
+DROP TRIGGER IF EXISTS update_projects_updated_at ON public.projects;
 CREATE TRIGGER update_projects_updated_at
   BEFORE UPDATE ON public.projects
   FOR EACH ROW
   EXECUTE FUNCTION public.update_updated_at_column();
 
+DROP TRIGGER IF EXISTS update_parts_updated_at ON public.parts;
 CREATE TRIGGER update_parts_updated_at
   BEFORE UPDATE ON public.parts
   FOR EACH ROW
   EXECUTE FUNCTION public.update_updated_at_column();
 
+DROP TRIGGER IF EXISTS update_job_settings_updated_at ON public.job_settings;
 CREATE TRIGGER update_job_settings_updated_at
   BEFORE UPDATE ON public.job_settings
   FOR EACH ROW
   EXECUTE FUNCTION public.update_updated_at_column();
 
--- RLS Policies for user_roles
+-- RLS Policies (idempotent: drop then create)
+DROP POLICY IF EXISTS "Users can view their own roles" ON public.user_roles;
 CREATE POLICY "Users can view their own roles"
   ON public.user_roles FOR SELECT
   TO authenticated
   USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Admins can view all roles" ON public.user_roles;
 CREATE POLICY "Admins can view all roles"
   ON public.user_roles FOR SELECT
   TO authenticated
   USING (public.has_role(auth.uid(), 'admin'));
 
+DROP POLICY IF EXISTS "Admins can manage roles" ON public.user_roles;
 CREATE POLICY "Admins can manage roles"
   ON public.user_roles FOR ALL
   TO authenticated
   USING (public.has_role(auth.uid(), 'admin'))
   WITH CHECK (public.has_role(auth.uid(), 'admin'));
 
--- RLS Policies for profiles
+DROP POLICY IF EXISTS "Users can view own profile" ON public.profiles;
 CREATE POLICY "Users can view own profile"
   ON public.profiles FOR SELECT
   TO authenticated
   USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can update own profile" ON public.profiles;
 CREATE POLICY "Users can update own profile"
   ON public.profiles FOR UPDATE
   TO authenticated
   USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Admins and managers can view all profiles" ON public.profiles;
 CREATE POLICY "Admins and managers can view all profiles"
   ON public.profiles FOR SELECT
   TO authenticated
   USING (public.has_role(auth.uid(), 'admin') OR public.has_role(auth.uid(), 'manager'));
 
--- RLS Policies for clients (all registered users can view, admins/managers can modify)
+DROP POLICY IF EXISTS "Registered users can view clients" ON public.clients;
 CREATE POLICY "Registered users can view clients"
   ON public.clients FOR SELECT
   TO authenticated
   USING (public.is_registered_user(auth.uid()));
 
+DROP POLICY IF EXISTS "Admins and managers can manage clients" ON public.clients;
 CREATE POLICY "Admins and managers can manage clients"
   ON public.clients FOR ALL
   TO authenticated
   USING (public.has_role(auth.uid(), 'admin') OR public.has_role(auth.uid(), 'manager'))
   WITH CHECK (public.has_role(auth.uid(), 'admin') OR public.has_role(auth.uid(), 'manager'));
 
--- RLS Policies for stock_slabs (all registered can view, admins can modify)
+DROP POLICY IF EXISTS "Registered users can view slabs" ON public.stock_slabs;
 CREATE POLICY "Registered users can view slabs"
   ON public.stock_slabs FOR SELECT
   TO authenticated
   USING (public.is_registered_user(auth.uid()));
 
+DROP POLICY IF EXISTS "Admins can manage slabs" ON public.stock_slabs;
 CREATE POLICY "Admins can manage slabs"
   ON public.stock_slabs FOR ALL
   TO authenticated
   USING (public.has_role(auth.uid(), 'admin'))
   WITH CHECK (public.has_role(auth.uid(), 'admin'));
 
--- RLS Policies for off_cuts
+DROP POLICY IF EXISTS "Registered users can view offcuts" ON public.off_cuts;
 CREATE POLICY "Registered users can view offcuts"
   ON public.off_cuts FOR SELECT
   TO authenticated
   USING (public.is_registered_user(auth.uid()));
 
+DROP POLICY IF EXISTS "Admins can manage offcuts" ON public.off_cuts;
 CREATE POLICY "Admins can manage offcuts"
   ON public.off_cuts FOR ALL
   TO authenticated
   USING (public.has_role(auth.uid(), 'admin'))
   WITH CHECK (public.has_role(auth.uid(), 'admin'));
 
--- RLS Policies for projects
+DROP POLICY IF EXISTS "Registered users can view projects" ON public.projects;
 CREATE POLICY "Registered users can view projects"
   ON public.projects FOR SELECT
   TO authenticated
   USING (public.is_registered_user(auth.uid()));
 
+DROP POLICY IF EXISTS "Admins and managers can create projects" ON public.projects;
 CREATE POLICY "Admins and managers can create projects"
   ON public.projects FOR INSERT
   TO authenticated
   WITH CHECK (public.has_role(auth.uid(), 'admin') OR public.has_role(auth.uid(), 'manager'));
 
+DROP POLICY IF EXISTS "Admins, managers, and assigned users can update projects" ON public.projects;
 CREATE POLICY "Admins, managers, and assigned users can update projects"
   ON public.projects FOR UPDATE
   TO authenticated
   USING (
-    public.has_role(auth.uid(), 'admin') OR 
-    public.has_role(auth.uid(), 'manager') OR 
+    public.has_role(auth.uid(), 'admin') OR
+    public.has_role(auth.uid(), 'manager') OR
     assigned_user_id = auth.uid()
   );
 
+DROP POLICY IF EXISTS "Admins can delete projects" ON public.projects;
 CREATE POLICY "Admins can delete projects"
   ON public.projects FOR DELETE
   TO authenticated
   USING (public.has_role(auth.uid(), 'admin'));
 
--- RLS Policies for parts
+DROP POLICY IF EXISTS "Registered users can view parts" ON public.parts;
 CREATE POLICY "Registered users can view parts"
   ON public.parts FOR SELECT
   TO authenticated
   USING (public.is_registered_user(auth.uid()));
 
+DROP POLICY IF EXISTS "Registered users can manage parts" ON public.parts;
 CREATE POLICY "Registered users can manage parts"
   ON public.parts FOR ALL
   TO authenticated
   USING (public.is_registered_user(auth.uid()))
   WITH CHECK (public.is_registered_user(auth.uid()));
 
--- RLS Policies for job_settings
+DROP POLICY IF EXISTS "Registered users can view job settings" ON public.job_settings;
 CREATE POLICY "Registered users can view job settings"
   ON public.job_settings FOR SELECT
   TO authenticated
   USING (public.is_registered_user(auth.uid()));
 
+DROP POLICY IF EXISTS "Admins and managers can manage job settings" ON public.job_settings;
 CREATE POLICY "Admins and managers can manage job settings"
   ON public.job_settings FOR ALL
   TO authenticated
   USING (public.has_role(auth.uid(), 'admin') OR public.has_role(auth.uid(), 'manager'))
   WITH CHECK (public.has_role(auth.uid(), 'admin') OR public.has_role(auth.uid(), 'manager'));
 
--- Create indexes for performance
-CREATE INDEX idx_user_roles_user_id ON public.user_roles(user_id);
-CREATE INDEX idx_profiles_user_id ON public.profiles(user_id);
-CREATE INDEX idx_projects_client_id ON public.projects(client_id);
-CREATE INDEX idx_projects_status ON public.projects(status);
-CREATE INDEX idx_parts_project_id ON public.parts(project_id);
-CREATE INDEX idx_off_cuts_parent_slab ON public.off_cuts(parent_slab_id);
-CREATE INDEX idx_stock_slabs_type ON public.stock_slabs(stone_type);
-CREATE INDEX idx_stock_slabs_name ON public.stock_slabs(stone_name);
+-- Create indexes for performance (idempotent)
+CREATE INDEX IF NOT EXISTS idx_user_roles_user_id ON public.user_roles(user_id);
+CREATE INDEX IF NOT EXISTS idx_profiles_user_id ON public.profiles(user_id);
+CREATE INDEX IF NOT EXISTS idx_projects_client_id ON public.projects(client_id);
+CREATE INDEX IF NOT EXISTS idx_projects_status ON public.projects(status);
+CREATE INDEX IF NOT EXISTS idx_parts_project_id ON public.parts(project_id);
+CREATE INDEX IF NOT EXISTS idx_off_cuts_parent_slab ON public.off_cuts(parent_slab_id);
+CREATE INDEX IF NOT EXISTS idx_stock_slabs_type ON public.stock_slabs(stone_type);
+CREATE INDEX IF NOT EXISTS idx_stock_slabs_name ON public.stock_slabs(stone_name);

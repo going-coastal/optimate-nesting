@@ -7,12 +7,14 @@ import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { AppLayout } from "@/components/layout/AppLayout";
+import { SupervisorUnlock } from "@/components/SupervisorUnlock";
 import Auth from "@/pages/Auth";
 import Dashboard from "@/pages/Dashboard";
 import Nesting from "@/pages/Nesting";
 import Slabs from "@/pages/Slabs";
 import OffCuts from "@/pages/OffCuts";
 import NotFound from "@/pages/NotFound";
+import Settings from "@/pages/Settings";
 
 const queryClient = new QueryClient();
 
@@ -26,9 +28,7 @@ const PlaceholderPage = ({ title }: { title: string }) => (
 
 const ClientsPage = () => <PlaceholderPage title="Clients" />;
 const ProjectsPage = () => <PlaceholderPage title="Projects" />;
-
 const ReportsPage = () => <PlaceholderPage title="Reports" />;
-const SettingsPage = () => <PlaceholderPage title="Settings" />;
 
 function AppRoutes() {
   const { user, isLoading } = useAuth();
@@ -118,7 +118,7 @@ function AppRoutes() {
         element={
           <ProtectedRoute requiredRoles={['admin', 'manager']}>
             <AppLayout>
-              <SettingsPage />
+              <Settings />
             </AppLayout>
           </ProtectedRoute>
         }
@@ -136,8 +136,14 @@ const App = () => (
       <TooltipProvider>
         <Toaster />
         <Sonner />
-        <BrowserRouter>
+        <BrowserRouter
+          future={{
+            v7_startTransition: true,
+            v7_relativeSplatPath: true,
+          }}
+        >
           <AuthProvider>
+            <SupervisorUnlock />
             <AppRoutes />
           </AuthProvider>
         </BrowserRouter>
