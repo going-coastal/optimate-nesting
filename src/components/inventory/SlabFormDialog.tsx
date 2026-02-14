@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -22,6 +22,7 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Tables } from '@/integrations/supabase/types';
 import { Loader2 } from 'lucide-react';
+import { SlabImageUpload } from './SlabImageUpload';
 
 type StockSlab = Tables<'stock_slabs'>;
 
@@ -46,7 +47,7 @@ interface SlabFormDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   slab?: StockSlab | null;
-  onSubmit: (data: SlabFormData) => Promise<void>;
+  onSubmit: (data: SlabFormData & { image_url?: string | null }) => Promise<void>;
   isSubmitting: boolean;
 }
 
@@ -126,11 +127,19 @@ export function SlabFormDialog({
   }, [open, slab, form]);
 
   const handleSubmit = async (data: SlabFormData) => {
-    await onSubmit(data);
+    await onSubmit({ ...data, image_url: imageUrl });
   };
 
   const primaryColor = form.watch('primary_color');
   const secondaryColor = form.watch('secondary_color');
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
+
+  // Sync image URL when dialog opens
+  useEffect(() => {
+    if (open) {
+      setImageUrl(slab?.image_url ?? null);
+    }
+  }, [open, slab]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -141,6 +150,9 @@ export function SlabFormDialog({
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-6">
+            {/* Image Upload */}
+            <SlabImageUpload imageUrl={imageUrl} onImageChange={setImageUrl} />
+
             {/* Color Preview */}
             <div 
               className="h-20 rounded-lg border border-border"

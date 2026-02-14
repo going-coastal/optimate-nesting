@@ -34,13 +34,22 @@ export function SlabCard({ slab, onEdit, onDelete, onDuplicate }: SlabCardProps)
         <div 
           className="h-24 rounded-lg mb-3 relative overflow-hidden"
           style={{
-            background: slab.primary_color 
-              ? slab.secondary_color 
-                ? `linear-gradient(135deg, ${slab.primary_color} 0%, ${slab.secondary_color} 100%)`
-                : slab.primary_color
-              : 'hsl(var(--muted))',
+            background: slab.image_url 
+              ? undefined
+              : slab.primary_color 
+                ? slab.secondary_color 
+                  ? `linear-gradient(135deg, ${slab.primary_color} 0%, ${slab.secondary_color} 100%)`
+                  : slab.primary_color
+                : 'hsl(var(--muted))',
           }}
         >
+          {slab.image_url && (
+            <img 
+              src={slab.image_url} 
+              alt={slab.stone_name} 
+              className="absolute inset-0 w-full h-full object-cover"
+            />
+          )}
           {/* Dropdown menu */}
           <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity">
             <DropdownMenu>
