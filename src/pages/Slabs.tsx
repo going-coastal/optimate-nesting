@@ -343,16 +343,24 @@ export default function Slabs() {
                   onClick={() => canManageSlabs && handleEdit(slab)}
                 >
                   <td className="p-3">
-                    <div 
-                      className="w-8 h-8 rounded-md"
-                      style={{
-                        background: slab.primary_color 
-                          ? slab.secondary_color
-                            ? `linear-gradient(135deg, ${slab.primary_color} 0%, ${slab.secondary_color} 100%)`
-                            : slab.primary_color
-                          : 'hsl(var(--muted))',
-                      }}
-                    />
+                    {slab.image_url ? (
+                      <img 
+                        src={slab.image_url} 
+                        alt={slab.stone_name}
+                        className="w-8 h-8 rounded-md object-cover"
+                      />
+                    ) : (
+                      <div 
+                        className="w-8 h-8 rounded-md"
+                        style={{
+                          background: slab.primary_color 
+                            ? slab.secondary_color
+                              ? `linear-gradient(135deg, ${slab.primary_color} 0%, ${slab.secondary_color} 100%)`
+                              : slab.primary_color
+                            : 'hsl(var(--muted))',
+                        }}
+                      />
+                    )}
                   </td>
                   <td className="p-3 font-medium">{slab.stone_name}</td>
                   <td className="p-3 text-muted-foreground">{slab.stone_type}</td>
