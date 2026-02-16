@@ -150,7 +150,7 @@ export function parseAndValidateInventoryCsv(text: string): CsvRowResult[] {
     if (validated.valid) {
       return { rowIndex: i + 2, raw, valid: true, slab: validated.slab };
     }
-    return { rowIndex: i + 2, raw, valid: false, error: validated.error };
+    return { rowIndex: i + 2, raw, valid: false, error: (validated as { valid: false; error: string }).error };
   });
 }
 
