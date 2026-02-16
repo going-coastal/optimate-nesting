@@ -15,7 +15,7 @@ import {
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
-import { Plus, Search, Package, Grid3X3, List, AlertTriangle, Trash2, PackageOpen, FileUp, Download, ArrowUpDown } from 'lucide-react';
+import { Plus, Search, Package, Grid3X3, List, AlertTriangle, Trash2, PackageOpen, FileUp, Download } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import type { Tables } from '@/types/supabase';
@@ -42,7 +42,6 @@ export default function Slabs() {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deletingSlab, setDeletingSlab] = useState<StockSlab | null>(null);
   const [importCsvOpen, setImportCsvOpen] = useState(false);
-  const [sortBy, setSortBy] = useState<string>('name-asc');
 
   // All authenticated users can add slabs, but only admins/managers can edit/delete
   const canAddSlabs = !!user;
@@ -567,7 +566,15 @@ export default function Slabs() {
         isImporting={bulkCreateSlabs.isPending}
       />
 
-      {/* Duplicate CsvImportDialog removed — using ImportCsvDialog above */}
+      <CsvImportDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        onImport={async (slabs) => {
+          await bulkCreateSlabs.mutateAsync(slabs);
+          setImportOpen(false);
+        }}
+        isImporting={bulkCreateSlabs.isPending}
+      />
     </div>
   );
 }
