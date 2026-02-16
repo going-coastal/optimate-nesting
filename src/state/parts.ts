@@ -31,7 +31,7 @@ export function useParts(projectId?: string | null) {
           width: partData.width_mm,
           height: partData.length_mm,
           shapeType: partData.shape_type,
-          shapeData: partData.shape_data,
+          shapeData: partData.shape_data as NestingPart["shapeData"],
           allowRotation: partData.allow_rotation,
           isLocked: false,
         };
@@ -40,16 +40,16 @@ export function useParts(projectId?: string | null) {
 
       const { data, error } = await supabase
         .from("parts")
-        .insert({
+        .insert([{
           project_id: projectId,
           name: partData.name,
           width_mm: partData.width_mm,
           length_mm: partData.length_mm,
           shape_type: partData.shape_type,
-          shape_data: partData.shape_data || null,
+          shape_data: (partData.shape_data as any) || null,
           allow_rotation: partData.allow_rotation,
           notes: partData.notes || null,
-        })
+        }])
         .select()
         .single();
 
@@ -64,7 +64,7 @@ export function useParts(projectId?: string | null) {
         width: data.width_mm,
         height: data.length_mm,
         shapeType: data.shape_type,
-        shapeData: data.shape_data as NestingPart["shapeData"],
+        shapeData: data.shape_data as unknown as NestingPart["shapeData"],
         allowRotation: data.allow_rotation,
         isLocked: data.is_locked,
       };

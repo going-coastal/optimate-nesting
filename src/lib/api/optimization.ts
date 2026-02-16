@@ -1,5 +1,5 @@
 // src/lib/api/optimization.ts
-import { supabase } from '../supabase/client'
+import { supabase } from '@/integrations/supabase/client'
 
 export class OptimizationService {
   static async optimizeLayout(projectId: string, options = {}) {
