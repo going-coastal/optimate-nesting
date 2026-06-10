@@ -19,6 +19,10 @@ dist-ssr
 supabase/.env
 supabase/.env.*
 
+# Supabase CLI local cache (machine/project specific)
+supabase/.temp/
+supabase/.branches/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
