@@ -9,7 +9,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { MoreVertical, Edit, Trash2 } from 'lucide-react';
-import { Tables } from '@/integrations/supabase/types';
+import { Tables } from '@/types/supabase';
 
 type OffCut = Tables<'off_cuts'>;
 

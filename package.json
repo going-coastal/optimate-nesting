@@ -19,6 +19,7 @@
     "arch:full": "npm run arch:check && npm run arch:audit",
     "type-check": "tsc --noEmit",
     "validate": "npm run type-check && npm run arch:full && npm run test",
+    "supabase:types": "supabase gen types typescript --linked > src/integrations/supabase/types.generated.ts && node -e \"const fs=require('fs');fs.renameSync('src/integrations/supabase/types.generated.ts','src/integrations/supabase/types.ts')\"",
     "supabase:deploy-functions": "supabase functions deploy supervisor-grant-admin && supabase functions deploy supervisor-delete-slab",
     "supabase:deploy-all": "supabase functions deploy"
   },

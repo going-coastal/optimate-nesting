@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { supabase } from '@/integrations/supabase/client';
+import { uploadSlabImage } from '@/state';
 import { Button } from '@/components/ui/button';
 import { ImagePlus, X, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -28,20 +28,7 @@ export function SlabImageUpload({ imageUrl, onImageChange }: SlabImageUploadProp
 
     setIsUploading(true);
     try {
-      const ext = file.name.split('.').pop();
-      const fileName = `${crypto.randomUUID()}.${ext}`;
-      const filePath = `slabs/${fileName}`;
-
-      const { error: uploadError } = await supabase.storage
-        .from('slab-images')
-        .upload(filePath, file);
-
-      if (uploadError) throw uploadError;
-
-      const { data: { publicUrl } } = supabase.storage
-        .from('slab-images')
-        .getPublicUrl(filePath);
-
+      const publicUrl = await uploadSlabImage(file);
       onImageChange(publicUrl);
       toast.success('Image uploaded');
     } catch (err) {

@@ -1,0 +1,1 @@
+export { buildQuoteDocument } from './compute';

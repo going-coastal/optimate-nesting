@@ -13,22 +13,13 @@ import Dashboard from "@/pages/Dashboard";
 import Nesting from "@/pages/Nesting";
 import Slabs from "@/pages/Slabs";
 import OffCuts from "@/pages/OffCuts";
+import Clients from "@/pages/Clients";
+import Projects from "@/pages/Projects";
+import Reports from "@/pages/Reports";
 import NotFound from "@/pages/NotFound";
 import Settings from "@/pages/Settings";
 
 const queryClient = new QueryClient();
-
-// Placeholder pages - to be implemented
-const PlaceholderPage = ({ title }: { title: string }) => (
-  <div className="flex flex-col items-center justify-center min-h-[60vh] text-center">
-    <h1 className="text-2xl font-bold text-foreground mb-2">{title}</h1>
-    <p className="text-muted-foreground">This page will be implemented in the next phase.</p>
-  </div>
-);
-
-const ClientsPage = () => <PlaceholderPage title="Clients" />;
-const ProjectsPage = () => <PlaceholderPage title="Projects" />;
-const ReportsPage = () => <PlaceholderPage title="Reports" />;
 
 function AppRoutes() {
   const { user, isLoading } = useAuth();
@@ -58,7 +49,7 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <AppLayout>
-              <ClientsPage />
+              <Clients />
             </AppLayout>
           </ProtectedRoute>
         }
@@ -68,7 +59,7 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <AppLayout>
-              <ProjectsPage />
+              <Projects />
             </AppLayout>
           </ProtectedRoute>
         }
@@ -108,7 +99,7 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <AppLayout>
-              <ReportsPage />
+              <Reports />
             </AppLayout>
           </ProtectedRoute>
         }

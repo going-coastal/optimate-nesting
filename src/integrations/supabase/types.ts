@@ -10,7 +10,32 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.1"
+    PostgrestVersion: "14.5"
+  }
+  graphql_public: {
+    Tables: {
+      [_ in never]: never
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      graphql: {
+        Args: {
+          extensions?: Json
+          operationName?: string
+          query?: string
+          variables?: Json
+        }
+        Returns: Json
+      }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
   }
   public: {
     Tables: {
@@ -50,6 +75,128 @@ export type Database = {
         }
         Relationships: []
       }
+      job_cost_snapshots: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          edge_cost: number
+          gross_margin_pct: number
+          gross_profit: number
+          id: string
+          labour_cost: number
+          layout_id: string | null
+          material_cost: number
+          notes: string | null
+          project_id: string
+          selling_price: number
+          snapshot_type: string
+          waste_value: number
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          edge_cost?: number
+          gross_margin_pct?: number
+          gross_profit?: number
+          id?: string
+          labour_cost?: number
+          layout_id?: string | null
+          material_cost?: number
+          notes?: string | null
+          project_id: string
+          selling_price?: number
+          snapshot_type: string
+          waste_value?: number
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          edge_cost?: number
+          gross_margin_pct?: number
+          gross_profit?: number
+          id?: string
+          labour_cost?: number
+          layout_id?: string | null
+          material_cost?: number
+          notes?: string | null
+          project_id?: string
+          selling_price?: number
+          snapshot_type?: string
+          waste_value?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "job_cost_snapshots_layout_id_fkey"
+            columns: ["layout_id"]
+            isOneToOne: false
+            referencedRelation: "job_layouts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "job_cost_snapshots_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      job_layouts: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          gross_margin_pct: number
+          gross_profit: number
+          id: string
+          is_current: boolean
+          layout_data: Json
+          material_cost: number
+          project_id: string
+          selling_price: number
+          version: number
+          waste_percentage: number
+          waste_value: number
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          gross_margin_pct?: number
+          gross_profit?: number
+          id?: string
+          is_current?: boolean
+          layout_data?: Json
+          material_cost?: number
+          project_id: string
+          selling_price?: number
+          version?: number
+          waste_percentage?: number
+          waste_value?: number
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          gross_margin_pct?: number
+          gross_profit?: number
+          id?: string
+          is_current?: boolean
+          layout_data?: Json
+          material_cost?: number
+          project_id?: string
+          selling_price?: number
+          version?: number
+          waste_percentage?: number
+          waste_value?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "job_layouts_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       job_settings: {
         Row: {
           blade_kerf_mm: number
@@ -88,9 +235,89 @@ export type Database = {
           },
         ]
       }
+      layout_slab_reservations: {
+        Row: {
+          created_at: string
+          id: string
+          project_id: string
+          reserved_qty: number
+          slab_id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          project_id: string
+          reserved_qty?: number
+          slab_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          project_id?: string
+          reserved_qty?: number
+          slab_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "layout_slab_reservations_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "layout_slab_reservations_slab_id_fkey"
+            columns: ["slab_id"]
+            isOneToOne: false
+            referencedRelation: "stock_slabs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      layout_slab_units: {
+        Row: {
+          created_at: string
+          id: string
+          project_id: string
+          slab_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          project_id: string
+          slab_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          project_id?: string
+          slab_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "layout_slab_units_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "layout_slab_units_slab_id_fkey"
+            columns: ["slab_id"]
+            isOneToOne: false
+            referencedRelation: "stock_slabs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       off_cuts: {
         Row: {
           created_at: string
+          estimated_value: number | null
+          grain_direction: Database["public"]["Enums"]["grain_direction"] | null
           id: string
           length_mm: number
           location: string | null
@@ -98,7 +325,10 @@ export type Database = {
           parent_slab_id: string | null
           primary_color: string | null
           quantity: number
+          reserved_quantity: number
           secondary_color: string | null
+          source_project_id: string | null
+          status: Database["public"]["Enums"]["offcut_status"]
           stone_name: string
           stone_type: string
           thickness_mm: number
@@ -107,6 +337,10 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          estimated_value?: number | null
+          grain_direction?:
+            | Database["public"]["Enums"]["grain_direction"]
+            | null
           id?: string
           length_mm: number
           location?: string | null
@@ -114,7 +348,10 @@ export type Database = {
           parent_slab_id?: string | null
           primary_color?: string | null
           quantity?: number
+          reserved_quantity?: number
           secondary_color?: string | null
+          source_project_id?: string | null
+          status?: Database["public"]["Enums"]["offcut_status"]
           stone_name: string
           stone_type: string
           thickness_mm?: number
@@ -123,6 +360,10 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          estimated_value?: number | null
+          grain_direction?:
+            | Database["public"]["Enums"]["grain_direction"]
+            | null
           id?: string
           length_mm?: number
           location?: string | null
@@ -130,7 +371,10 @@ export type Database = {
           parent_slab_id?: string | null
           primary_color?: string | null
           quantity?: number
+          reserved_quantity?: number
           secondary_color?: string | null
+          source_project_id?: string | null
+          status?: Database["public"]["Enums"]["offcut_status"]
           stone_name?: string
           stone_type?: string
           thickness_mm?: number
@@ -143,6 +387,59 @@ export type Database = {
             columns: ["parent_slab_id"]
             isOneToOne: false
             referencedRelation: "stock_slabs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "off_cuts_source_project_id_fkey"
+            columns: ["source_project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      offcut_reservations: {
+        Row: {
+          created_at: string
+          id: string
+          off_cut_id: string
+          part_id: string | null
+          project_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          off_cut_id: string
+          part_id?: string | null
+          project_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          off_cut_id?: string
+          part_id?: string | null
+          project_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "offcut_reservations_off_cut_id_fkey"
+            columns: ["off_cut_id"]
+            isOneToOne: false
+            referencedRelation: "off_cuts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "offcut_reservations_part_id_fkey"
+            columns: ["part_id"]
+            isOneToOne: false
+            referencedRelation: "parts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "offcut_reservations_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
             referencedColumns: ["id"]
           },
         ]
@@ -238,6 +535,54 @@ export type Database = {
           },
         ]
       }
+      pricing_settings: {
+        Row: {
+          balance_weight_cost: number
+          balance_weight_offcut: number
+          balance_weight_profit: number
+          balance_weight_waste: number
+          created_at: string
+          currency: string
+          id: string
+          max_waste_pct: number
+          max_waste_value: number
+          offcut_writedown_factor: number
+          organization_id: string | null
+          target_margin_pct: number
+          updated_at: string
+        }
+        Insert: {
+          balance_weight_cost?: number
+          balance_weight_offcut?: number
+          balance_weight_profit?: number
+          balance_weight_waste?: number
+          created_at?: string
+          currency?: string
+          id?: string
+          max_waste_pct?: number
+          max_waste_value?: number
+          offcut_writedown_factor?: number
+          organization_id?: string | null
+          target_margin_pct?: number
+          updated_at?: string
+        }
+        Update: {
+          balance_weight_cost?: number
+          balance_weight_offcut?: number
+          balance_weight_profit?: number
+          balance_weight_waste?: number
+          created_at?: string
+          currency?: string
+          id?: string
+          max_waste_pct?: number
+          max_waste_value?: number
+          offcut_writedown_factor?: number
+          organization_id?: string | null
+          target_margin_pct?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -274,11 +619,15 @@ export type Database = {
           client_id: string
           created_at: string
           description: string | null
+          edge_cost: number | null
           id: string
           kerf_width_mm: number
+          labour_cost: number | null
           name: string
+          quoted_price: number | null
           room_location: string | null
           status: Database["public"]["Enums"]["project_status"]
+          target_margin_pct: number | null
           updated_at: string
         }
         Insert: {
@@ -286,11 +635,15 @@ export type Database = {
           client_id: string
           created_at?: string
           description?: string | null
+          edge_cost?: number | null
           id?: string
           kerf_width_mm?: number
+          labour_cost?: number | null
           name: string
+          quoted_price?: number | null
           room_location?: string | null
           status?: Database["public"]["Enums"]["project_status"]
+          target_margin_pct?: number | null
           updated_at?: string
         }
         Update: {
@@ -298,11 +651,15 @@ export type Database = {
           client_id?: string
           created_at?: string
           description?: string | null
+          edge_cost?: number | null
           id?: string
           kerf_width_mm?: number
+          labour_cost?: number | null
           name?: string
+          quoted_price?: number | null
           room_location?: string | null
           status?: Database["public"]["Enums"]["project_status"]
+          target_margin_pct?: number | null
           updated_at?: string
         }
         Relationships: [
@@ -320,57 +677,81 @@ export type Database = {
           charge_per_unit: number | null
           cost_per_unit: number | null
           created_at: string
+          height: number
           id: string
           image_url: string | null
+          last_used_at: string | null
+          length: number
           length_mm: number
           location: string | null
+          name: string
           notes: string | null
           primary_color: string | null
           quantity: number
           reserved_quantity: number
           secondary_color: string | null
+          slab_number: string | null
           stone_name: string
           stone_type: string
+          thickness: number
           thickness_mm: number
+          type: string
           updated_at: string
+          width: number
           width_mm: number
         }
         Insert: {
           charge_per_unit?: number | null
           cost_per_unit?: number | null
           created_at?: string
+          height?: number
           id?: string
           image_url?: string | null
-          length_mm: number
+          last_used_at?: string | null
+          length?: number
+          length_mm?: number
           location?: string | null
+          name?: string
           notes?: string | null
           primary_color?: string | null
           quantity?: number
           reserved_quantity?: number
           secondary_color?: string | null
-          stone_name: string
-          stone_type: string
+          slab_number?: string | null
+          stone_name?: string
+          stone_type?: string
+          thickness?: number
           thickness_mm?: number
+          type?: string
           updated_at?: string
-          width_mm: number
+          width?: number
+          width_mm?: number
         }
         Update: {
           charge_per_unit?: number | null
           cost_per_unit?: number | null
           created_at?: string
+          height?: number
           id?: string
           image_url?: string | null
+          last_used_at?: string | null
+          length?: number
           length_mm?: number
           location?: string | null
+          name?: string
           notes?: string | null
           primary_color?: string | null
           quantity?: number
           reserved_quantity?: number
           secondary_color?: string | null
+          slab_number?: string | null
           stone_name?: string
           stone_type?: string
+          thickness?: number
           thickness_mm?: number
+          type?: string
           updated_at?: string
+          width?: number
           width_mm?: number
         }
         Relationships: []
@@ -409,6 +790,30 @@ export type Database = {
         Returns: boolean
       }
       is_registered_user: { Args: { _user_id: string }; Returns: boolean }
+      release_all_reservations_for_slab: {
+        Args: { p_slab_id: string }
+        Returns: undefined
+      }
+      release_layout_slab_units: {
+        Args: { p_project_id: string; p_unit_ids: string[] }
+        Returns: undefined
+      }
+      release_offcut_from_layout: {
+        Args: { p_off_cut_id: string; p_project_id: string }
+        Returns: undefined
+      }
+      release_slabs_from_layout: {
+        Args: { p_items: Json; p_project_id: string }
+        Returns: undefined
+      }
+      reserve_offcut_for_layout: {
+        Args: { p_off_cut_id: string; p_part_id?: string; p_project_id: string }
+        Returns: undefined
+      }
+      reserve_slabs_for_layout: {
+        Args: { p_items: Json; p_project_id: string }
+        Returns: undefined
+      }
     }
     Enums: {
       app_role: "admin" | "manager" | "operator"
@@ -420,7 +825,16 @@ export type Database = {
         | "eased"
         | "ogee"
         | "waterfall"
-      project_status: "draft" | "in_progress" | "completed" | "cancelled"
+      grain_direction: "horizontal" | "vertical" | "none"
+      offcut_status: "available" | "reserved" | "used" | "scrapped"
+      project_status:
+        | "draft"
+        | "in_progress"
+        | "completed"
+        | "cancelled"
+        | "optimized"
+        | "cutting"
+        | "archived"
       shape_type: "rectangle" | "l_shape" | "circle" | "arc"
       unit_system: "metric" | "imperial"
     }
@@ -548,6 +962,9 @@ export type CompositeTypes<
     : never
 
 export const Constants = {
+  graphql_public: {
+    Enums: {},
+  },
   public: {
     Enums: {
       app_role: ["admin", "manager", "operator"],
@@ -560,7 +977,17 @@ export const Constants = {
         "ogee",
         "waterfall",
       ],
-      project_status: ["draft", "in_progress", "completed", "cancelled"],
+      grain_direction: ["horizontal", "vertical", "none"],
+      offcut_status: ["available", "reserved", "used", "scrapped"],
+      project_status: [
+        "draft",
+        "in_progress",
+        "completed",
+        "cancelled",
+        "optimized",
+        "cutting",
+        "archived",
+      ],
       shape_type: ["rectangle", "l_shape", "circle", "arc"],
       unit_system: ["metric", "imperial"],
     },

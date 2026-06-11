@@ -31,7 +31,7 @@ import {
   AlertTriangle,
   ArrowUpDown,
 } from 'lucide-react';
-import { Tables } from '@/integrations/supabase/types';
+import { Tables } from '@/types/supabase';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useAuth } from '@/contexts/AuthContext';
 import { cn } from '@/lib/utils';

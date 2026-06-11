@@ -2,7 +2,8 @@ export * from './slabs'
 export * from './operations'
 export * from './projects'
 export * from './optimization'
-// src/types/optimization.ts
+export * from './pricing'
+export * from './quote'
 export interface OptimizationParams {
   project_id: string
   parts: Array<{

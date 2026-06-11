@@ -68,7 +68,7 @@ const inventoryNavItems = [
 
 const toolsNavItems = [
   {
-    title: 'Nesting Optimizer',
+    title: 'Layout Optimizer',
     url: '/optimizer',
     icon: Grid3X3,
   },
@@ -103,7 +103,7 @@ export function AppSidebar() {
           </div>
           <div className="flex flex-col">
             <span className="text-lg font-bold text-sidebar-foreground">StoneNest</span>
-            <span className="text-xs text-muted-foreground">Slab Optimizer</span>
+            <span className="text-xs text-muted-foreground">Profit Before Cutting</span>
           </div>
         </Link>
       </SidebarHeader>

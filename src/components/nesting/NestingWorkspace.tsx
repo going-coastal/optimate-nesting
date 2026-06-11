@@ -1,5 +1,5 @@
-import React, { useState, useCallback } from 'react';
-import { NestingPart, NestingSlab, PlacedPart } from '@/lib/nesting-types';
+import React, { useState, useCallback, useEffect } from 'react';
+import { NestingPart, NestingSlab, NestingResult, PlacedPart } from '@/lib/nesting-types';
 import { SlabCanvas } from './SlabCanvas';
 import { PartsList } from './PartsList';
 import { SlabsList } from './SlabsList';
@@ -9,10 +9,15 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
-import { Play, RotateCcw, Settings2, Layers, PackagePlus } from 'lucide-react';
+import { Play, RotateCcw, Settings2, Layers, PackagePlus, Save } from 'lucide-react';
 import { Slider } from '@/components/ui/slider';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
+import { ProfitPanel } from '@/components/profit/ProfitPanel';
+import { MaterialRecommendationCards } from '@/components/profit/MaterialRecommendationCards';
+import { DecisionInsightsPanel } from '@/components/profit/DecisionInsightsPanel';
+import { useLayoutProfit, usePricingSettings, useMaterialRecommendation, useDecisionInsights, useJobLayouts } from '@/state';
+import type { Tables } from '@/types/supabase';
 
 interface NestingWorkspaceProps {
   parts: NestingPart[];
@@ -23,6 +28,9 @@ interface NestingWorkspaceProps {
   onAddPart?: () => void;
   onAddSlabs?: () => void;
   onSendBackToStock?: (stockSlabId: string, unitId?: string) => void;
+  projectId?: string | null;
+  stockSlabs?: Tables<'stock_slabs'>[];
+  onResultChange?: (result: NestingResult | null) => void;
 }
 
 function getPlacedDimensions(placement: PlacedPart) {
@@ -92,6 +100,9 @@ export function NestingWorkspace({
   onAddPart,
   onAddSlabs,
   onSendBackToStock,
+  projectId,
+  stockSlabs = [],
+  onResultChange,
 }: NestingWorkspaceProps) {
   const [selectedPartId, setSelectedPartId] = useState<string | null>(null);
   const [selectedSlabId, setSelectedSlabId] = useState<string | null>(null);
@@ -105,6 +116,38 @@ export function NestingWorkspace({
     clearPlacements,
     setPlacements,
   } = useNestingOptimization({ kerfWidth });
+
+  useEffect(() => {
+    onResultChange?.(result);
+  }, [result, onResultChange]);
+
+  const layoutProfit = useLayoutProfit({
+    parts,
+    nestingSlabs: slabs,
+    result,
+    stockSlabs,
+    projectId,
+  });
+  const { data: pricingSettings } = usePricingSettings();
+  const { recommendations } = useMaterialRecommendation(projectId ?? null, parts);
+  const { insights } = useDecisionInsights({
+    projectId: projectId ?? null,
+    parts,
+    nestingSlabs: slabs,
+    result,
+    stockSlabs,
+  });
+  const { saveLayout } = useJobLayouts(projectId ?? null);
+
+  const handleSaveLayout = useCallback(async () => {
+    if (!projectId || !result || !layoutProfit) return;
+    await saveLayout.mutateAsync({
+      projectId,
+      layoutData: result,
+      cost: layoutProfit.cost,
+      profit: layoutProfit.profit,
+    });
+  }, [projectId, result, layoutProfit, saveLayout]);
 
   // Run optimization
   const handleOptimize = useCallback(async () => {
@@ -268,6 +311,17 @@ export function NestingWorkspace({
                 >
                   <RotateCcw className="w-4 h-4" />
                 </Button>
+                {projectId && result && layoutProfit && (
+                  <Button
+                    variant="secondary"
+                    onClick={handleSaveLayout}
+                    disabled={saveLayout.isPending}
+                    className="gap-2"
+                  >
+                    <Save className="w-4 h-4" />
+                    Save Layout
+                  </Button>
+                )}
               </div>
             </div>
           </CardHeader>
@@ -374,6 +428,23 @@ export function NestingWorkspace({
             </div>
           </CardContent>
         </Card>
+
+        {result && layoutProfit && (
+          <>
+            <ProfitPanel
+              cost={layoutProfit.cost}
+              profit={layoutProfit.profit}
+              targetMarginPct={
+                pricingSettings?.target_margin_pct ?? 30
+              }
+            />
+            <MaterialRecommendationCards
+              recommendations={recommendations}
+              currency={layoutProfit.profit.currency}
+            />
+            <DecisionInsightsPanel insights={insights} />
+          </>
+        )}
 
         {/* Statistics */}
         {result && (

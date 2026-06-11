@@ -7,4 +7,14 @@ export * from "./slabs";
 export * from "./parts";
 export * from "./nesting";
 export * from "./settings";
+export * from "./pricing";
+export * from "./clients";
+export * from "./projects";
+export * from "./recommendation";
+export * from "./layouts";
+export * from "./offcuts";
+export * from "./insights";
+export * from "./dashboard";
+export * from "./snapshots";
+export * from "./company";
 

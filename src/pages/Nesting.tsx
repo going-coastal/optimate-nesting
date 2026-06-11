@@ -381,6 +381,8 @@ export default function Nesting() {
         onAddPart={handleAddPart}
         onAddSlabs={() => setSelectSlabsDialogOpen(true)}
         onSendBackToStock={handleSendBackToStock}
+        projectId={projectId}
+        stockSlabs={allStockSlabs}
       />
 
       <PartFormDialog

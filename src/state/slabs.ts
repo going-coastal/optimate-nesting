@@ -255,7 +255,7 @@ export function useSlabs() {
       projectId: string;
       items: LayoutReservationItem[];
     }) => {
-      const { error } = await (supabase as any).rpc("reserve_slabs_for_layout", {
+      const { error } = await supabase.rpc("reserve_slabs_for_layout", {
         p_project_id: projectId,
         p_items: items,
       });
@@ -276,7 +276,7 @@ export function useSlabs() {
       projectId: string;
       items: LayoutReservationItem[];
     }) => {
-      const { error } = await (supabase as any).rpc("release_slabs_from_layout", {
+      const { error } = await supabase.rpc("release_slabs_from_layout", {
         p_project_id: projectId,
         p_items: items,
       });
@@ -297,7 +297,7 @@ export function useSlabs() {
       projectId: string;
       unitIds: string[];
     }) => {
-      const { error } = await (supabase as any).rpc("release_layout_slab_units", {
+      const { error } = await supabase.rpc("release_layout_slab_units", {
         p_project_id: projectId,
         p_unit_ids: unitIds,
       });
@@ -312,7 +312,7 @@ export function useSlabs() {
 
   const releaseAllReservationsForSlab = useMutation({
     mutationFn: async (slabId: string) => {
-      const { error } = await (supabase as any).rpc("release_all_reservations_for_slab", {
+      const { error } = await supabase.rpc("release_all_reservations_for_slab", {
         p_slab_id: slabId,
       });
       if (error) throw error;
@@ -368,7 +368,7 @@ export function useProjectLayoutSlabUnits(projectId: string | null) {
     queryKey: ["project-layout-slab-units", projectId],
     enabled: !!projectId,
     queryFn: async () => {
-      const { data, error } = await (supabase as any)
+      const { data, error } = await supabase
         .from("layout_slab_units")
         .select("id,slab_id,stock_slabs(*)")
         .eq("project_id", projectId)
@@ -391,4 +391,23 @@ export function useProjectLayoutSlabUnits(projectId: string | null) {
         })) as ProjectLayoutSlabUnit[];
     },
   });
+}
+
+/** Upload slab image to storage. State layer only. */
+export async function uploadSlabImage(file: File): Promise<string> {
+  const ext = file.name.split(".").pop();
+  const fileName = `${crypto.randomUUID()}.${ext}`;
+  const filePath = `slabs/${fileName}`;
+
+  const { error: uploadError } = await supabase.storage
+    .from("slab-images")
+    .upload(filePath, file);
+
+  if (uploadError) throw uploadError;
+
+  const {
+    data: { publicUrl },
+  } = supabase.storage.from("slab-images").getPublicUrl(filePath);
+
+  return publicUrl;
 }
